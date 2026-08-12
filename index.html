@@ -1,0 +1,741 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Guess How Much, Mi Amor</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,500&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  /* ============ EDIT THESE TWO LINES TO PERSONALIZE ============ */
+  /* Her name and your closing message live in the JS config near
+     the top of the <script> block below — search for "CONFIG". */
+  /* ================================================================ */
+
+  :root{
+    --bg: #F7ECE1;
+    --bg2: #F1E2D0;
+    --card: #FBF4EA;
+    --ink: #4A3B39;
+    --muted: #8B7565;
+    --accent: #C9705C;
+    --accent2: #D98E73;
+    --accent-soft: #EBD9C7;
+    --gold: #D9A441;
+    --shadow: 0 20px 50px -20px rgba(74,59,57,0.35);
+  }
+
+  *{box-sizing:border-box;}
+  html,body{
+    margin:0; padding:0; height:100%;
+    background: radial-gradient(circle at 20% 10%, var(--bg2), var(--bg) 60%);
+    font-family:'Inter', sans-serif;
+    color: var(--ink);
+    overflow-x:hidden;
+  }
+
+  .stage{
+    min-height:100vh;
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    padding: 32px 16px;
+    position:relative;
+  }
+
+  /* ambient background texture — soft drifting dots, always on, very subtle */
+  .ambient{
+    position:fixed; inset:0; pointer-events:none; z-index:0; overflow:hidden;
+  }
+  .ambient span{
+    position:absolute;
+    bottom:-40px;
+    width:6px; height:6px;
+    border-radius:50%;
+    background: var(--accent-soft);
+    opacity:0.6;
+    animation: driftUp linear infinite;
+  }
+  @keyframes driftUp{
+    0%{ transform: translateY(0) translateX(0); opacity:0; }
+    10%{ opacity:0.6; }
+    90%{ opacity:0.4; }
+    100%{ transform: translateY(-110vh) translateX(20px); opacity:0; }
+  }
+
+  .card{
+    position:relative;
+    z-index:1;
+    width:100%;
+    max-width: 460px;
+    background: var(--card);
+    border-radius: 28px;
+    box-shadow: var(--shadow);
+    padding: 40px 32px 36px;
+    text-align:center;
+    border: 1px solid rgba(201,112,92,0.12);
+  }
+
+  .eyebrow{
+    font-size:12px;
+    letter-spacing: 0.14em;
+    text-transform:uppercase;
+    color: var(--accent);
+    font-weight:600;
+    margin-bottom:14px;
+  }
+
+  h1{
+    font-family:'Fraunces', serif;
+    font-weight:500;
+    font-size: 30px;
+    line-height:1.25;
+    margin: 0 0 12px;
+    color: var(--ink);
+  }
+
+  h1 em{
+    font-style: italic;
+    color: var(--accent);
+  }
+
+  p.sub{
+    font-size:15px;
+    color: var(--muted);
+    line-height:1.6;
+    margin: 0 0 28px;
+  }
+
+  .question-progress{
+    display:flex;
+    gap:6px;
+    justify-content:center;
+    margin-bottom: 22px;
+  }
+  .question-progress span{
+    width: 22px; height:4px; border-radius:3px;
+    background: var(--accent-soft);
+    transition: background 0.4s ease, width 0.4s ease;
+  }
+  .question-progress span.done{ background: var(--accent); }
+  .question-progress span.active{ background: var(--accent2); width: 34px; }
+
+  .question-text{
+    font-family:'Fraunces', serif;
+    font-size: 22px;
+    font-weight:500;
+    line-height:1.4;
+    margin: 0 0 26px;
+  }
+
+  .options{
+    display:flex;
+    flex-direction:column;
+    gap: 12px;
+  }
+
+  .opt{
+    position:relative;
+    font-family:'Inter', sans-serif;
+    font-size:15px;
+    font-weight:600;
+    color: var(--ink);
+    background: var(--accent-soft);
+    border: none;
+    border-radius: 16px;
+    padding: 15px 20px;
+    cursor:pointer;
+    text-align:left;
+    transition: transform 0.25s ease, box-shadow 0.25s ease, background 0.25s ease;
+    animation: floaty 3.4s ease-in-out infinite;
+    will-change: transform;
+  }
+  .opt:nth-child(1){ animation-delay: 0s; }
+  .opt:nth-child(2){ animation-delay: 0.3s; }
+  .opt:nth-child(3){ animation-delay: 0.6s; }
+  .opt:nth-child(4){ animation-delay: 0.9s; }
+
+  @keyframes floaty{
+    0%,100%{ transform: translateY(0); }
+    50%{ transform: translateY(-5px); }
+  }
+
+  .opt:hover{
+    background: var(--accent2);
+    color: #fff;
+    transform: translateY(-8px) scale(1.02);
+    box-shadow: 0 12px 24px -10px rgba(201,112,92,0.5);
+  }
+
+  .opt:active{ transform: translateY(-2px) scale(0.98); }
+
+  .opt.wrong{
+    animation: shake 0.5s ease;
+    background: #E7C9B8;
+    opacity: 0.55;
+    pointer-events:none;
+  }
+  @keyframes shake{
+    10%,90%{ transform: translateX(-2px); }
+    20%,80%{ transform: translateX(4px); }
+    30%,50%,70%{ transform: translateX(-7px); }
+    40%,60%{ transform: translateX(7px); }
+  }
+
+  .opt.correct{
+    background: var(--accent);
+    color:#fff;
+    animation: none;
+    transform: scale(1.03);
+  }
+
+  .nudge{
+    min-height: 20px;
+    font-size: 13px;
+    color: var(--accent);
+    font-weight:600;
+    margin-top: 14px;
+    opacity:0;
+    transition: opacity 0.3s ease;
+  }
+  .nudge.show{ opacity:1; }
+
+  /* ===== Fullscreen reveal animation overlay for each correct answer ===== */
+  .anim-overlay{
+    position:fixed; inset:0; z-index:20;
+    display:flex; align-items:center; justify-content:center;
+    background: radial-gradient(circle at center, rgba(247,236,225,0.97), rgba(241,226,208,0.99));
+    opacity:0; pointer-events:none;
+    transition: opacity 0.5s ease;
+    overflow:hidden;
+  }
+  .anim-overlay.show{ opacity:1; pointer-events:all; }
+
+  .anim-caption{
+    position:relative; z-index:2;
+    font-family:'Fraunces', serif;
+    font-style: italic;
+    font-size: 24px;
+    color: var(--ink);
+    text-align:center;
+    max-width: 320px;
+    padding: 0 24px;
+    opacity:0;
+    transform: translateY(10px);
+    transition: opacity 0.6s ease 0.3s, transform 0.6s ease 0.3s;
+  }
+  .anim-overlay.show .anim-caption{ opacity:1; transform:translateY(0); }
+
+  /* --- Q1: stars stretching into the distance --- */
+  .stars-field{ position:absolute; inset:0; }
+  .stars-field .star{
+    position:absolute;
+    background: var(--gold);
+    border-radius:50%;
+    opacity:0;
+    animation: starPop 1.8s ease forwards;
+  }
+  @keyframes starPop{
+    0%{ opacity:0; transform: scale(0); }
+    50%{ opacity:1; transform: scale(1); }
+    100%{ opacity:0.85; transform: scale(1); }
+  }
+  .stars-field .trail-heart{
+    position:absolute;
+    font-size: 22px;
+    left: 8%;
+    top: 50%;
+    animation: trailFly 3s ease forwards;
+  }
+  @keyframes trailFly{
+    0%{ left:8%; top:60%; opacity:0; transform: scale(0.6) rotate(-10deg); }
+    15%{ opacity:1; }
+    100%{ left:92%; top:12%; opacity:0.9; transform: scale(1.3) rotate(10deg); }
+  }
+
+  /* --- Q2: thoughts multiplying --- */
+  .thoughts-field{ position:absolute; inset:0; }
+  .thoughts-field .bubble{
+    position:absolute;
+    background: var(--accent-soft);
+    color: var(--accent);
+    font-weight:700;
+    font-size: 14px;
+    padding: 8px 14px;
+    border-radius: 999px;
+    opacity:0;
+    animation: bubblePop 2.6s ease forwards;
+    box-shadow: 0 8px 18px -8px rgba(201,112,92,0.4);
+  }
+  @keyframes bubblePop{
+    0%{ opacity:0; transform: translateY(20px) scale(0.5); }
+    30%{ opacity:1; transform: translateY(0) scale(1); }
+    80%{ opacity:1; }
+    100%{ opacity:0; transform: translateY(-30px) scale(0.9); }
+  }
+
+  /* --- Q3: sunshine / endless summer --- */
+  .sun-field{ position:absolute; inset:0; overflow:hidden; }
+  .sun-core{
+    position:absolute;
+    left:50%; top:58%;
+    width: 90px; height:90px;
+    border-radius:50%;
+    background: radial-gradient(circle, #FFE1A8, var(--gold));
+    transform: translate(-50%,-50%) scale(0);
+    box-shadow: 0 0 60px 20px rgba(217,164,65,0.35);
+    animation: sunGrow 2.4s ease forwards;
+  }
+  @keyframes sunGrow{
+    0%{ transform: translate(-50%,-50%) scale(0); }
+    60%{ transform: translate(-50%,-50%) scale(1.15); }
+    100%{ transform: translate(-50%,-50%) scale(1); }
+  }
+  .sun-field .ray{
+    position:absolute; left:50%; top:58%;
+    width: 3px; height: 46px;
+    background: var(--gold);
+    opacity:0;
+    transform-origin: 50% 100%;
+    animation: rayShoot 2.4s ease forwards;
+    border-radius: 3px;
+  }
+  @keyframes rayShoot{
+    0%{ opacity:0; height:0; }
+    50%{ opacity:0.8; }
+    100%{ opacity:0.55; height:46px; }
+  }
+  .sun-field .petal{
+    position:absolute; bottom:-10px; font-size:20px; opacity:0;
+    animation: bloomUp 2.8s ease forwards;
+  }
+  @keyframes bloomUp{
+    0%{ opacity:0; transform: translateY(20px) scale(0.5); }
+    40%{ opacity:1; }
+    100%{ opacity:0.95; transform: translateY(-10px) scale(1); }
+  }
+
+  /* --- Final: hearts + soft stars rising, then message card --- */
+  .hearts-final{ position:absolute; inset:0; }
+  .hearts-final .h{
+    position:absolute;
+    bottom:-40px;
+    font-size: 20px;
+    opacity:0;
+    animation: riseFade linear forwards;
+  }
+  @keyframes riseFade{
+    0%{ opacity:0; transform: translateY(0) rotate(0deg); }
+    10%{ opacity:0.9; }
+    100%{ opacity:0; transform: translateY(-100vh) rotate(25deg); }
+  }
+
+  .continue-hint{
+    position:absolute; bottom: 28px; left:0; right:0;
+    text-align:center; font-size:12px; color: var(--muted);
+    z-index:3; opacity:0;
+    transition: opacity 0.5s ease 1.5s;
+  }
+  .anim-overlay.show .continue-hint{ opacity:0.8; }
+
+  /* ===== Reveal / final screen ===== */
+  .reveal-card{ display:none; }
+  .reveal-card.show{ display:block; animation: fadeUp 0.7s ease; }
+  @keyframes fadeUp{
+    from{ opacity:0; transform: translateY(16px); }
+    to{ opacity:1; transform: translateY(0); }
+  }
+  .reveal-mark{
+    font-size: 34px;
+    margin-bottom: 6px;
+  }
+  .reveal-msg{
+    font-family:'Fraunces', serif;
+    font-size: 19px;
+    line-height:1.7;
+    color: var(--ink);
+    white-space: pre-line;
+    margin: 18px 0 26px;
+    text-align:left;
+  }
+  .reveal-msg .sign{
+    display:block;
+    margin-top: 14px;
+    font-style: italic;
+    color: var(--accent);
+  }
+  .replay-btn{
+    background:none;
+    border: 1.5px solid var(--accent2);
+    color: var(--accent);
+    font-weight:600;
+    font-size: 13px;
+    padding: 10px 22px;
+    border-radius: 999px;
+    cursor:pointer;
+    transition: background 0.25s ease, color 0.25s ease;
+  }
+  .replay-btn:hover{ background: var(--accent2); color:#fff; }
+
+  .start-heart{
+    font-size: 40px;
+    margin-bottom: 8px;
+    display:inline-block;
+    animation: pulseHeart 2.2s ease-in-out infinite;
+  }
+  @keyframes pulseHeart{
+    0%,100%{ transform: scale(1); }
+    50%{ transform: scale(1.12); }
+  }
+
+  .start-btn{
+    background: var(--accent);
+    color:#fff;
+    border:none;
+    font-weight:700;
+    font-size: 15px;
+    padding: 14px 34px;
+    border-radius: 999px;
+    cursor:pointer;
+    box-shadow: 0 14px 28px -12px rgba(201,112,92,0.55);
+    transition: transform 0.25s ease;
+  }
+  .start-btn:hover{ transform: translateY(-3px) scale(1.03); }
+
+  .screen{ display:none; }
+  .screen.active{ display:block; animation: fadeUp 0.5s ease; }
+
+  @media (max-width:480px){
+    .card{ padding: 32px 22px 30px; }
+    h1{ font-size: 25px; }
+    .question-text{ font-size: 19px; }
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    *{ animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
+  }
+</style>
+</head>
+<body>
+
+<div class="ambient" id="ambient"></div>
+
+<div class="stage">
+  <div class="card">
+
+    <!-- INTRO SCREEN -->
+    <div class="screen active" id="screen-intro">
+      <div class="start-heart">🤍</div>
+      <div class="eyebrow">a small game for</div>
+      <h1>Hi <em id="nameSlot">Cate</em></h1>
+      <p class="sub">I made you something little. A few questions, a few guesses — just for you to enjoy for a minute or two.</p>
+      <button class="start-btn" onclick="startGame()">Let's play</button>
+    </div>
+
+    <!-- QUIZ SCREEN -->
+    <div class="screen" id="screen-quiz">
+      <div class="question-progress" id="progress"></div>
+      <div class="question-text" id="qText"></div>
+      <div class="options" id="opts"></div>
+      <div class="nudge" id="nudge"></div>
+    </div>
+
+    <!-- REVEAL SCREEN -->
+    <div class="screen" id="screen-reveal">
+      <div class="reveal-mark">🤍</div>
+      <div class="eyebrow">so, in the end</div>
+      <div class="reveal-msg" id="revealMsg"></div>
+      <button class="replay-btn" onclick="restart()">Play again</button>
+    </div>
+
+  </div>
+</div>
+
+<!-- fullscreen animation overlay, reused per question -->
+<div class="anim-overlay" id="animOverlay">
+  <div id="animContent" style="position:absolute; inset:0;"></div>
+  <div class="anim-caption" id="animCaption"></div>
+  <div class="continue-hint">tap anywhere to continue</div>
+</div>
+
+<script>
+/* ================= CONFIG — edit this to personalize ================= */
+const CONFIG = {
+  name: "Cate",
+  closingMessage:
+`Every "correct" answer up there was true.
+I really do think about you more than I can count, mi amor —
+and you make ordinary days feel like an endless summer.
+
+I don't need you to say anything back.
+I just wanted today to make you smile.`,
+  signOff: "— smiling because of you"
+};
+/* ======================================================================= */
+
+document.getElementById('nameSlot').textContent = CONFIG.name;
+
+const questions = [
+  {
+    text: "Guess how far my love for you stretches?",
+    options: ["To the next street", "To Mombasa", "To the moon", "Past every star in the sky"],
+    correct: 3,
+    caption: "Past every star in the sky ✨",
+    anim: "stars"
+  },
+  {
+    text: "Guess how many times a day you cross my mind?",
+    options: ["Once, maybe", "A handful of times", "Every time I check my phone", "Honestly, I've lost count"],
+    correct: 3,
+    caption: "Lost count a long time ago 💭",
+    anim: "thoughts"
+  },
+  {
+    text: "If my love was weather, guess what it'd be?",
+    options: ["A light drizzle", "A cloudy day", "Warm sunshine", "An entire summer that never ends"],
+    correct: 3,
+    caption: "An endless summer ☀️",
+    anim: "sun"
+  },
+  {
+    text: "Last one. Guess how much I love you?",
+    options: ["A little", "A lot", "More than words", "More than I know how to say"],
+    correct: 3,
+    caption: "More than I know how to say 🤍",
+    anim: "final"
+  }
+];
+
+let current = 0;
+
+function showScreen(id){
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+
+function startGame(){
+  current = 0;
+  showScreen('screen-quiz');
+  renderQuestion();
+}
+
+function restart(){
+  document.getElementById('screen-reveal').classList.remove('show');
+  showScreen('screen-intro');
+}
+
+function renderProgress(){
+  const wrap = document.getElementById('progress');
+  wrap.innerHTML = '';
+  questions.forEach((q, i) => {
+    const dot = document.createElement('span');
+    if (i < current) dot.classList.add('done');
+    if (i === current) dot.classList.add('active');
+    wrap.appendChild(dot);
+  });
+}
+
+function renderQuestion(){
+  const q = questions[current];
+  renderProgress();
+  document.getElementById('qText').textContent = q.text;
+  document.getElementById('nudge').classList.remove('show');
+  document.getElementById('nudge').textContent = '';
+
+  const optsWrap = document.getElementById('opts');
+  optsWrap.innerHTML = '';
+
+  // shuffle display order but track correct index
+  const order = q.options.map((text, idx) => ({text, idx}));
+  shuffle(order);
+
+  order.forEach(item => {
+    const btn = document.createElement('button');
+    btn.className = 'opt';
+    btn.textContent = item.text;
+    btn.onclick = () => handleAnswer(btn, item.idx === q.correct);
+    optsWrap.appendChild(btn);
+  });
+}
+
+function shuffle(arr){
+  for (let i = arr.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i+1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+}
+
+const nudges = [
+  "closer than that 🤍",
+  "bigger, keep going",
+  "almost — try again",
+  "not quite, guess again"
+];
+
+function handleAnswer(btn, isCorrect){
+  if (isCorrect){
+    document.querySelectorAll('.opt').forEach(b => b.onclick = null);
+    btn.classList.add('correct');
+    setTimeout(() => playAnimation(questions[current]), 350);
+  } else {
+    btn.classList.add('wrong');
+    const nudge = document.getElementById('nudge');
+    nudge.textContent = nudges[Math.floor(Math.random()*nudges.length)];
+    nudge.classList.add('show');
+  }
+}
+
+function playAnimation(q){
+  const overlay = document.getElementById('animOverlay');
+  const content = document.getElementById('animContent');
+  const caption = document.getElementById('animCaption');
+  content.innerHTML = '';
+  caption.textContent = q.caption;
+
+  if (q.anim === 'stars') buildStars(content);
+  if (q.anim === 'thoughts') buildThoughts(content);
+  if (q.anim === 'sun') buildSun(content);
+  if (q.anim === 'final') buildHeartsFinal(content);
+
+  overlay.classList.add('show');
+
+  let advanced = false;
+  const advance = () => {
+    if (advanced) return;
+    advanced = true;
+    overlay.classList.remove('show');
+    overlay.onclick = null;
+    setTimeout(() => {
+      content.innerHTML = '';
+      goNext();
+    }, 500);
+  };
+
+  overlay.onclick = advance;
+  // auto-advance after a few seconds; final question waits for tap or a bit longer
+  const delay = q.anim === 'final' ? 4200 : 3400;
+  setTimeout(advance, delay);
+}
+
+function buildStars(content){
+  for (let i = 0; i < 26; i++){
+    const s = document.createElement('div');
+    s.className = 'star';
+    const size = 2 + Math.random()*4;
+    s.style.width = size+'px';
+    s.style.height = size+'px';
+    s.style.left = Math.random()*100+'%';
+    s.style.top = Math.random()*90+'%';
+    s.style.animationDelay = (Math.random()*1.2)+'s';
+    content.appendChild(s);
+  }
+  const heart = document.createElement('div');
+  heart.className = 'trail-heart';
+  heart.textContent = '🤍';
+  content.appendChild(heart);
+  content.className = 'stars-field';
+}
+
+function buildThoughts(content){
+  content.className = 'thoughts-field';
+  const words = ['you', '🤍', 'you again', 'still you', 'you', '💭', 'you', 'always you'];
+  for (let i = 0; i < 16; i++){
+    const b = document.createElement('div');
+    b.className = 'bubble';
+    b.textContent = words[i % words.length];
+    b.style.left = (10 + Math.random()*75)+'%';
+    b.style.top = (10 + Math.random()*75)+'%';
+    b.style.animationDelay = (Math.random()*1.6)+'s';
+    content.appendChild(b);
+  }
+}
+
+function buildSun(content){
+  content.className = 'sun-field';
+  const core = document.createElement('div');
+  core.className = 'sun-core';
+  content.appendChild(core);
+  const rayCount = 10;
+  for (let i = 0; i < rayCount; i++){
+    const r = document.createElement('div');
+    r.className = 'ray';
+    r.style.transform = `translate(-50%,-100%) rotate(${(360/rayCount)*i}deg)`;
+    r.style.animationDelay = (0.2 + Math.random()*0.4)+'s';
+    content.appendChild(r);
+  }
+  const petals = ['🌸','🌼','🌿','🌸','🌼'];
+  petals.forEach((p, i) => {
+    const el = document.createElement('div');
+    el.className = 'petal';
+    el.textContent = p;
+    el.style.left = (10 + i*18)+'%';
+    el.style.animationDelay = (0.4 + i*0.15)+'s';
+    content.appendChild(el);
+  });
+}
+
+function buildHeartsFinal(content){
+  content.className = 'hearts-final';
+  const icons = ['🤍','✨','💛'];
+  for (let i = 0; i < 30; i++){
+    const h = document.createElement('div');
+    h.className = 'h';
+    h.textContent = icons[Math.floor(Math.random()*icons.length)];
+    h.style.left = Math.random()*100+'%';
+    h.style.fontSize = (14 + Math.random()*14)+'px';
+    h.style.animationDuration = (3 + Math.random()*2.5)+'s';
+    h.style.animationDelay = (Math.random()*1.5)+'s';
+    content.appendChild(h);
+  }
+}
+
+function goNext(){
+  current++;
+  if (current < questions.length){
+    renderQuestion();
+  } else {
+    showReveal();
+  }
+}
+
+function showReveal(){
+  showScreen('screen-reveal');
+  const msgEl = document.getElementById('revealMsg');
+  msgEl.textContent = '';
+  const full = CONFIG.closingMessage;
+  const signEl = document.createElement('span');
+  signEl.className = 'sign';
+  signEl.textContent = CONFIG.signOff;
+
+  // gentle type-on effect
+  let i = 0;
+  const speed = 18;
+  function type(){
+    if (i <= full.length){
+      msgEl.textContent = full.slice(0, i);
+      i++;
+      setTimeout(type, speed);
+    } else {
+      msgEl.appendChild(signEl);
+    }
+  }
+  type();
+}
+
+/* ambient background particles */
+(function initAmbient(){
+  const wrap = document.getElementById('ambient');
+  for (let i = 0; i < 18; i++){
+    const s = document.createElement('span');
+    s.style.left = Math.random()*100+'%';
+    s.style.animationDuration = (10 + Math.random()*10)+'s';
+    s.style.animationDelay = (Math.random()*10)+'s';
+    s.style.width = s.style.height = (3 + Math.random()*4)+'px';
+    wrap.appendChild(s);
+  }
+})();
+</script>
+
+</body>
+</html>
